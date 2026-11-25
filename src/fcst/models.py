@@ -71,6 +71,7 @@ def prophet(train: pd.DataFrame, h: int, with_holidays: bool = True, yearly="exp
     """
     from prophet import Prophet
 
+    logging.getLogger("cmdstanpy").setLevel(logging.WARNING)  # prophet resets this on first import
     m = Prophet(holidays=events() if with_holidays else None, seasonality_mode="multiplicative",
                 interval_width=0.8, yearly_seasonality=3 if yearly == "explicit" else yearly)
     m.fit(train[["ds", "y"]])
