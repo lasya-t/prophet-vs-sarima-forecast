@@ -63,12 +63,18 @@ def sarima(train: pd.DataFrame, h: int, with_exog: bool = True) -> pd.DataFrame:
                          "hi": np.exp(ci[:, 1])})
 
 
-def prophet(train: pd.DataFrame, h: int, with_holidays: bool = True) -> pd.DataFrame:
+def prophet(train: pd.DataFrame, h: int, with_holidays: bool = True, yearly="explicit") -> pd.DataFrame:
+    """Prophet with multiplicative seasonality.
+
+    yearly="explicit" uses 3 Fourier terms, the same as the SARIMA regressors. Prophet's default ("auto")
+    silently turns yearly seasonality off when there are fewer than 730 days of history.
+    """
     from prophet import Prophet
 
     m = Prophet(holidays=events() if with_holidays else None, seasonality_mode="multiplicative",
-                interval_width=0.8)
+                interval_width=0.8, yearly_seasonality=3 if yearly == "explicit" else yearly)
     m.fit(train[["ds", "y"]])
+    np.random.seed(0)  # interval bounds come from sampling; keep them repeatable
     fc = m.predict(pd.DataFrame({"ds": _future(train, h)}))
     return pd.DataFrame({"ds": fc.ds, "yhat": fc.yhat.to_numpy(), "lo": fc.yhat_lower.to_numpy(),
                          "hi": fc.yhat_upper.to_numpy()})
@@ -79,5 +85,6 @@ MODELS = {
     "sarima": lambda tr, h: sarima(tr, h, with_exog=False),
     "sarima+fourier+events": sarima,
     "prophet (no events)": lambda tr, h: prophet(tr, h, with_holidays=False),
+    "prophet+events (yearly=auto)": lambda tr, h: prophet(tr, h, yearly="auto"),
     "prophet+events": prophet,
 }
